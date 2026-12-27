@@ -1,16 +1,24 @@
-# Security: Container Running as Root
+# Container Security: Application Running as Root
 
-## 1. Vulnerability title
+## Vulnerability title
 
 Docker application process runs with root privileges.
 
-## 2. Vulnerable configuration
+## Description
 
-The initial Dockerfile did not contain a `USER` instruction. The
-`python:3.12-slim` base defaults to root, and Docker therefore started the
-Uvicorn process as UID 0.
+The initial [Dockerfile](Dockerfile) did not contain a `USER` instruction.
+The `python:3.12-slim` base image therefore supplied its default root runtime
+identity, and Uvicorn started as UID 0.
 
-The vulnerable configuration was:
+Running a container process as root means the process has root privileges
+inside the container by default. This increases the possible impact of an
+application compromise and may interact with misconfigured mounts, capabilities,
+or runtime policies. It does not automatically allow container escape; escape
+requires separate vulnerable host, kernel, runtime, or configuration conditions.
+
+## Vulnerable Docker configuration
+
+The initial configuration did not switch users:
 
 ```dockerfile
 FROM python:3.12-slim
@@ -23,51 +31,47 @@ COPY app ./app
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-## 3. Why root access increases risk
+## Why root increases security risk
 
-If application code or a dependency is compromised, root privileges inside the
-container provide broader access to the container filesystem, configuration,
-processes, and mounted volumes. Kubernetes or Docker runtime policy and
-host protections may provide additional boundaries, but application-level
-privilege increases the damage available before those boundaries are enforced.
+If application code or a dependency is compromised, root privileges can provide
+broader access to the container filesystem and processes, and to any sensitive
+data exposed through mounts or environment variables. The container runtime,
+host controls, and platform policy may limit some actions, but root privileges
+remove one useful application-level barrier.
 
-Running as root does not automatically allow an attacker to escape a container.
-Escape is a separate, usually host/runtime/kernel vulnerability-dependent
-outcome.
+## Potential impact
 
-## 4. Potential impact
+Depending on the container and host configuration, a compromise could result
+in modification or deletion of writable application files, access to secrets
+available to the container, misuse of permitted Linux capabilities, or stronger
+attempts against misconfigured volumes and services.
 
-A compromise could include modification or deletion of writable application
-files, access to mounted secrets available to the container, misuse of root
-container capabilities, or stronger attempts against misconfigured mounts,
-runtime settings, or host services.
+## Reproduction instructions
 
-## 5. Reproduce and identify
+Using the vulnerable configuration in place of the current [Dockerfile](Dockerfile):
 
-The historical vulnerable image can be reproduced by using the configuration
-shown above in place of the remediated Dockerfile:
-
-```text
+```bash
 docker build -t devops-demo-api:vulnerable .
-docker run -d --name devops-demo-vulnerable -p 8000:8000 devops-demo-api:vulnerable
+docker run -d --name devops-demo-vulnerable \
+  -p 8000:8000 devops-demo-api:vulnerable
 docker exec devops-demo-vulnerable id
 ```
 
-The result in the verified initial build was:
+The verified vulnerable build produced:
 
 ```text
 uid=0(root) gid=0(root) groups=0(root)
 ```
 
-`docker inspect --format '{{.Config.User}}' devops-demo-vulnerable` may be
-empty for an image that inherits the base image's default root user. Check both
-this setting and the result of `id` because image defaults and runtime overrides
-can differ.
+`docker inspect --format '{{.Config.User}}' devops-demo-vulnerable` can also
+help identify an image-level user setting. Check both image configuration and
+runtime `id`, because runtime overrides can differ.
 
-## 6. Remediation
+## Remediation
 
-The remediated Dockerfile creates dedicated system group and user accounts,
-copies application files for that user, and switches runtime identity:
+The current [Dockerfile](Dockerfile) creates a dedicated system group and user,
+copies application files with appropriate ownership, and switches runtime
+identity before starting Uvicorn:
 
 ```dockerfile
 RUN addgroup --system appgroup \
@@ -78,40 +82,58 @@ COPY --chown=appuser:appgroup app ./app
 USER appuser
 ```
 
-The application dependency installation remains a root build step because it
-occurs before the runtime `USER` switch and writes system Python packages.
-Runtime credentials and host secrets should not be placed in the Dockerfile.
+Dependency installation remains a build-time root operation because packages
+are installed into the system Python environment before the runtime `USER`
+instruction. This is distinct from running the application itself as root.
+Credentials and secrets should not be placed in the Dockerfile.
 
-## 7. Evidence of remediation
+## Verification evidence
 
-In this workspace, the remediated image was built and started locally. The
-following runtime identity check was verified:
+### Verified locally
+
+The remediated image was built and started in the development environment.
+Runtime identity was verified as:
 
 ```text
 uid=100(appuser) gid=101(appgroup) groups=101(appgroup)
 ```
 
-The remediated container's health endpoint was also verified with
-`curl.exe --fail --show-error http://127.0.0.1:8001/health`, returning:
+The remediated container's health endpoint was also verified locally:
+
+```powershell
+curl.exe --fail --show-error http://127.0.0.1:8001/health
+```
+
+The response was:
 
 ```json
 {"status":"healthy"}
 ```
 
-These are local results; GitHub Actions publication and SSH staging deployment
-have not been run because repository/GitHub/staging credentials were not
-available to this implementation environment.
+The Docker build and the non-root runtime check were performed locally.
+GitHub Actions image publication was observed as successful in one GitHub run,
+but deployment evidence should not be inferred from that result.
 
-## 8. Remaining considerations
+### Planned or not yet verified
 
-- Pin and review base-image and Python dependency updates.
-- Prefer digest-pinned production base images where an approved update policy
-  exists.
-- Run with read-only application filesystem and minimal writable volumes where
-  compatible.
-- Add capability dropping and a non-root/container policy in orchestration.
-- Protect SSH private keys and known-hosts values as GitHub secrets.
-- Use least-privilege GHCR and staging deployment credentials.
-- Scan images and dependencies and establish a vulnerability-remediation policy.
-- Keep Docker socket and privileged/container-management access tightly
-  restricted.
+- End-to-end SSH staging deployment
+- Staging health URL verification
+- Container image scanning
+- Runtime policy enforcement in an orchestrator
+
+These items require external staging infrastructure or additional tooling.
+
+## Remaining security considerations
+
+- Review and update the pinned base image and dependencies.
+- Scan images and dependencies and define a remediation policy.
+- Keep secrets out of images, source code, and workflow logs.
+- Mount only required volumes and prefer read-only application filesystem
+  mounts where compatible.
+- Restrict Docker socket access and privileged container use.
+- Consider dropping Linux capabilities and applying a read-only/non-root
+  runtime policy at the platform level.
+- Protect SSH private keys and GHCR credentials using least privilege.
+- Verify SSH host keys instead of disabling host-key checks.
+
+For staging setup and credential handling, see [DEPLOYMENT.md](DEPLOYMENT.md).

@@ -2,7 +2,8 @@
 
 A small Python FastAPI application created for a DevOps internship assignment.
 It demonstrates automated tests, Docker containerization, GitHub Actions,
-GitHub Container Registry (GHCR), and deployment to a Linux staging host.
+GitHub Container Registry (GHCR), and temporary staging deployment on a
+GitHub Actions runner.
 
 ## Technology stack
 
@@ -12,7 +13,7 @@ GitHub Container Registry (GHCR), and deployment to a Linux staging host.
 - Docker
 - GitHub Actions
 - GHCR
-- Linux and SSH
+- Linux
 
 ## Application endpoints
 
@@ -31,7 +32,6 @@ The environment defaults to `development` and can be set with
 app/main.py                  FastAPI application
 tests/test_main.py           Endpoint tests
 .github/workflows/ci-cd.yml  CI/CD workflow
-scripts/deploy.sh            Staging deployment script
 Dockerfile                   Container configuration
 requirements.txt             Runtime dependencies
 requirements-dev.txt         Test dependencies
@@ -112,6 +112,6 @@ and pull requests targeting `main`.
 - The deployment job runs the published image temporarily on the GitHub-hosted
   runner and performs a health check.
 
-This temporary staging step does not require an external staging server or SSH
-secrets. The container and staging environment exist only for the duration of
-the GitHub Actions run.
+This temporary staging step does not require an external staging server or
+deployment secrets. The container and staging environment exist only for the
+duration of the GitHub Actions run.

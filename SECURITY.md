@@ -114,8 +114,7 @@ but deployment evidence should not be inferred from that result.
 
 ### Planned or not yet verified
 
-- End-to-end SSH staging deployment
-- Staging health URL verification
+- Deployment to a persistent staging server
 - Container image scanning
 - Runtime policy enforcement in an orchestrator
 
@@ -131,5 +130,4 @@ These items require external staging infrastructure or additional tooling.
 - Restrict Docker socket access and privileged container use.
 - Consider dropping Linux capabilities and applying a read-only/non-root
   runtime policy at the platform level.
-- Protect SSH private keys and GHCR credentials using least privilege.
-- Verify SSH host keys instead of disabling host-key checks.
+- Protect GHCR credentials using least privilege.

@@ -35,9 +35,6 @@ scripts/deploy.sh            Staging deployment script
 Dockerfile                   Container configuration
 requirements.txt             Runtime dependencies
 requirements-dev.txt         Test dependencies
-SECURITY.md                  Security analysis
-DEPLOYMENT.md                Staging deployment guide
-LEARNING_NOTES.md            Personal learning and interview notes
 ```
 
 ## Local setup
@@ -120,7 +117,3 @@ Staging deployment depends on repository/environment secrets and an accessible
 Linux host. Deployment has not been verified end-to-end in this project;
 missing staging configuration currently prevents the deployment job in GitHub
 Actions from completing.
-
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the staging architecture and setup,
-[SECURITY.md](SECURITY.md) for the Docker root-user vulnerability analysis,
-and [LEARNING_NOTES.md](LEARNING_NOTES.md) for personal learning notes.

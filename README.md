@@ -109,11 +109,9 @@ and pull requests targeting `main`.
 - The test job installs dependencies and runs Pytest.
 - Pull requests build the Docker image.
 - Pushes to `main` publish a commit-tagged image to GHCR.
-- The deployment job connects to the configured Linux staging server over SSH
-  and replaces the running container.
-- The workflow then performs local and runner-side health checks.
+- The deployment job runs the published image temporarily on the GitHub-hosted
+  runner and performs a health check.
 
-Staging deployment depends on repository/environment secrets and an accessible
-Linux host. Deployment has not been verified end-to-end in this project;
-missing staging configuration currently prevents the deployment job in GitHub
-Actions from completing.
+This temporary staging step does not require an external staging server or SSH
+secrets. The container and staging environment exist only for the duration of
+the GitHub Actions run.

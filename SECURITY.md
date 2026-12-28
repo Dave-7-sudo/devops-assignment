@@ -6,9 +6,7 @@ Docker application process runs with root privileges.
 
 ## Description
 
-The initial [Dockerfile](Dockerfile) did not contain a `USER` instruction.
-The `python:3.12-slim` base image therefore supplied its default root runtime
-identity, and Uvicorn started as UID 0.
+To demonstrate this risk, I use a test version of the Dockerfile with no `USER` instruction. The `python:3.12-slim` image then runs Uvicorn as root (UID 0). The project's committed Dockerfile runs it as `appuser`.
 
 Running a container process as root means the process has root privileges
 inside the container by default. This increases the possible impact of an
@@ -18,7 +16,7 @@ requires separate vulnerable host, kernel, runtime, or configuration conditions.
 
 ## Vulnerable Docker configuration
 
-The initial configuration did not switch users:
+The test configuration does not switch users:
 
 ```dockerfile
 FROM python:3.12-slim
@@ -135,5 +133,3 @@ These items require external staging infrastructure or additional tooling.
   runtime policy at the platform level.
 - Protect SSH private keys and GHCR credentials using least privilege.
 - Verify SSH host keys instead of disabling host-key checks.
-
-For staging setup and credential handling, see [DEPLOYMENT.md](DEPLOYMENT.md).
